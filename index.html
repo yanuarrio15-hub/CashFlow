@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CatatDuit">
+<meta name="description" content="Catat pemasukan & pengeluaran harian, bulanan, tahunan">
+<link rel="manifest" href="manifest.json">
+<title>CatatDuit</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --in: #10b981;
+    --in-dim: #064e3b;
+    --out: #f43f5e;
+    --out-dim: #4c0519;
+    --accent: #6366f1;
+    --accent-dim: #1e1b4b;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; flex-direction: column; min-height: 100vh; max-width: 430px; margin: 0 auto; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 20px 20px 0;
+    position: sticky; top: 0; z-index: 50;
+    background: var(--bg);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .date-label { font-size: 12px; color: var(--text2); font-family: var(--mono); }
+
+  /* ── BALANCE CARD ── */
+  .balance-card {
+    background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 60%, #064e3b 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin: 0 20px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .balance-card::before {
+    content: '';
+    position: absolute; top: -40px; right: -40px;
+    width: 140px; height: 140px;
+    background: radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .balance-label { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--text2); margin-bottom: 6px; }
+  .balance-amount {
+    font-family: var(--mono); font-size: 32px; font-weight: 600;
+    color: var(--text); margin-bottom: 20px; letter-spacing: -1px;
+  }
+  .balance-amount .currency { font-size: 18px; color: var(--text2); margin-right: 2px; }
+  .balance-row { display: flex; gap: 12px; }
+  .balance-mini { flex: 1; background: rgba(0,0,0,0.3); border-radius: 12px; padding: 12px; }
+  .balance-mini-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px; }
+  .balance-mini.in .balance-mini-label { color: var(--in); }
+  .balance-mini.out .balance-mini-label { color: var(--out); }
+  .balance-mini-val { font-family: var(--mono); font-size: 15px; font-weight: 600; }
+  .balance-mini.in .balance-mini-val { color: var(--in); }
+  .balance-mini.out .balance-mini-val { color: var(--out); }
+
+  /* ── QUICK ADD ── */
+  .quick-section { padding: 0 20px; margin-bottom: 16px; }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--text3); margin-bottom: 10px; }
+  .quick-row { display: flex; gap: 10px; }
+  .quick-btn {
+    flex: 1; border: none; border-radius: 14px; padding: 14px 10px;
+    font-family: var(--sans); font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: transform 0.1s, opacity 0.1s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .quick-btn:active { transform: scale(0.96); opacity: 0.85; }
+  .quick-btn.in-btn { background: var(--in); color: #fff; }
+  .quick-btn.out-btn { background: var(--out); color: #fff; }
+  .quick-btn svg { width: 16px; height: 16px; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border-radius: 24px 24px 0 0;
+    padding: 28px 24px 40px;
+    width: 100%; max-width: 430px;
+    transform: translateY(30px);
+    transition: transform 0.25s cubic-bezier(.16,1,.3,1);
+    border-top: 1px solid var(--border);
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 20px; }
+  .modal-title.in-title { color: var(--in); }
+  .modal-title.out-title { color: var(--out); }
+
+  .input-group { margin-bottom: 16px; }
+  .input-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text2); margin-bottom: 8px; display: block; }
+  .input-wrap { position: relative; }
+  .input-prefix {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); color: var(--text2); font-size: 14px;
+  }
+  input[type="number"], input[type="text"], select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 14px 14px 14px;
+    font-family: var(--mono); font-size: 16px; color: var(--text);
+    outline: none; transition: border-color 0.2s;
+    -webkit-appearance: none; appearance: none;
+  }
+  .has-prefix input[type="number"] { padding-left: 36px; }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--surface2); }
+
+  .submit-btn {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    font-family: var(--sans); font-size: 16px; font-weight: 700;
+    cursor: pointer; margin-top: 8px; transition: opacity 0.15s, transform 0.1s;
+  }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn.in-submit { background: var(--in); color: #fff; }
+  .submit-btn.out-submit { background: var(--out); color: #fff; }
+
+  /* ── TAB NAV ── */
+  .tab-nav {
+    display: flex; gap: 4px;
+    padding: 0 20px; margin-bottom: 16px;
+    background: var(--bg);
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .tab-nav::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex-shrink: 0; padding: 8px 16px; border: none; border-radius: 20px;
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    background: var(--surface); color: var(--text2);
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+
+  /* ── REKAP CARDS ── */
+  .rekap-section { padding: 0 20px; margin-bottom: 16px; }
+  .rekap-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .rekap-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 10px; text-align: center;
+  }
+  .rekap-card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text3); margin-bottom: 6px; }
+  .rekap-card-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  .rekap-card.saldo .rekap-card-val { color: var(--accent); }
+  .rekap-card.masuk .rekap-card-val { color: var(--in); }
+  .rekap-card.keluar .rekap-card-val { color: var(--out); }
+
+  /* ── CHART BAR ── */
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .chart-title { font-size: 12px; color: var(--text2); margin-bottom: 14px; font-weight: 600; }
+  .chart-bars { display: flex; align-items: flex-end; gap: 6px; height: 80px; }
+  .chart-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .chart-bar-pair { display: flex; gap: 2px; align-items: flex-end; width: 100%; }
+  .chart-bar {
+    flex: 1; border-radius: 4px 4px 0 0; min-height: 2px;
+    transition: height 0.4s cubic-bezier(.16,1,.3,1);
+  }
+  .chart-bar.in-bar { background: var(--in); opacity: 0.85; }
+  .chart-bar.out-bar { background: var(--out); opacity: 0.85; }
+  .chart-bar-label { font-size: 9px; color: var(--text3); font-family: var(--mono); }
+
+  /* ── TRANSACTION LIST ── */
+  .trx-list { padding: 0 20px; padding-bottom: 100px; }
+  .trx-date-group { margin-bottom: 16px; }
+  .trx-date-header {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text3); padding: 0 0 8px 0;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .trx-date-net { font-family: var(--mono); font-size: 12px; }
+  .trx-date-net.pos { color: var(--in); }
+  .trx-date-net.neg { color: var(--out); }
+
+  .trx-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 8px; cursor: pointer;
+    transition: border-color 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .trx-item::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; border-radius: 0 2px 2px 0;
+  }
+  .trx-item.in::before { background: var(--in); }
+  .trx-item.out::before { background: var(--out); }
+  .trx-item:active { border-color: var(--accent); }
+
+  .trx-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .trx-item.in .trx-icon { background: var(--in-dim); }
+  .trx-item.out .trx-icon { background: var(--out-dim); }
+  .trx-info { flex: 1; min-width: 0; }
+  .trx-cat { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trx-note { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trx-time { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .trx-amount { font-family: var(--mono); font-size: 15px; font-weight: 600; text-align: right; }
+  .trx-item.in .trx-amount { color: var(--in); }
+  .trx-item.out .trx-amount { color: var(--out); }
+  .trx-sign { font-size: 12px; }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  /* ── BOTTOM NAV ── */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px;
+    background: rgba(10, 15, 30, 0.95); backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; padding: 12px 0 20px;
+    z-index: 40;
+  }
+  .nav-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: none; border: none; cursor: pointer;
+    padding: 4px 20px; border-radius: 12px;
+    transition: all 0.2s;
+  }
+  .nav-btn svg { width: 22px; height: 22px; transition: color 0.2s; }
+  .nav-btn span { font-size: 10px; font-weight: 600; letter-spacing: 0.5px; transition: color 0.2s; }
+  .nav-btn.active svg, .nav-btn.active span { color: var(--accent); }
+  .nav-btn:not(.active) svg, .nav-btn:not(.active) span { color: var(--text3); }
+
+  /* ── DELETE MODAL ── */
+  .delete-modal {
+    background: var(--surface); border-radius: 20px; padding: 24px;
+    margin: 20px; width: calc(100% - 40px); max-width: 390px;
+    transform: scale(0.9);
+    transition: transform 0.25s cubic-bezier(.16,1,.3,1);
+  }
+  .modal-overlay.open .delete-modal { transform: scale(1); }
+  .modal-overlay.center { align-items: center; }
+  .delete-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+  .delete-desc { font-size: 14px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
+  .delete-actions { display: flex; gap: 10px; }
+  .del-cancel, .del-confirm {
+    flex: 1; padding: 13px; border-radius: 12px; border: none;
+    font-family: var(--sans); font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .del-cancel { background: var(--surface2); color: var(--text2); }
+  .del-confirm { background: var(--out); color: #fff; }
+
+  /* ── INSTALL BANNER ── */
+  .install-banner {
+    margin: 0 20px 16px;
+    background: linear-gradient(135deg, var(--accent-dim), var(--surface));
+    border: 1px solid var(--accent);
+    border-radius: 16px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .install-banner:active { opacity: 0.8; }
+  .install-banner-icon { font-size: 24px; flex-shrink: 0; }
+  .install-banner-text { flex: 1; }
+  .install-banner-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .install-banner-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .install-banner-cta {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 700;
+    cursor: pointer; font-family: var(--sans); flex-shrink: 0;
+  }
+  .install-banner.hidden { display: none; }
+
+  /* ── KATEGORI EMOJI PICKER ── */
+  .cat-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .cat-opt {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; cursor: pointer;
+    font-size: 13px; display: flex; align-items: center; gap: 6px;
+    transition: all 0.15s;
+  }
+  .cat-opt.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .cat-opt:active { opacity: 0.8; }
+
+  .period-selector { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .period-btn {
+    padding: 6px 16px; border-radius: 20px; border: none;
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    cursor: pointer; background: var(--surface); color: var(--text2);
+    transition: all 0.2s;
+  }
+  .period-btn.active { background: var(--accent); color: #fff; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-top">
+      <div class="logo">Catat<span>Duit</span></div>
+      <div class="date-label" id="todayLabel"></div>
+    </div>
+  </header>
+
+  <!-- INSTALL BANNER -->
+  <div class="install-banner" id="installBanner">
+    <div class="install-banner-icon">📲</div>
+    <div class="install-banner-text">
+      <div class="install-banner-title">Install Aplikasi</div>
+      <div class="install-banner-sub">Pakai offline tanpa browser</div>
+    </div>
+    <button class="install-banner-cta" id="installBtn">Install</button>
+  </div>
+
+  <!-- BALANCE CARD -->
+  <div class="balance-card" id="balanceCard">
+    <div class="balance-label">Saldo Saat Ini</div>
+    <div class="balance-amount"><span class="currency">Rp</span><span id="saldoDisplay">0</span></div>
+    <div class="balance-row">
+      <div class="balance-mini in">
+        <div class="balance-mini-label">↑ Masuk</div>
+        <div class="balance-mini-val" id="totalIn">Rp 0</div>
+      </div>
+      <div class="balance-mini out">
+        <div class="balance-mini-label">↓ Keluar</div>
+        <div class="balance-mini-val" id="totalOut">Rp 0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK ADD BUTTONS -->
+  <div class="quick-section">
+    <div class="section-title">Catat Transaksi</div>
+    <div class="quick-row">
+      <button class="quick-btn in-btn" onclick="openModal('in')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7-7 7 7"/></svg>
+        Uang Masuk
+      </button>
+      <button class="quick-btn out-btn" onclick="openModal('out')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7 7 7-7"/></svg>
+        Uang Keluar
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <div id="mainContent"></div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-home" onclick="setPage('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Beranda</span>
+    </button>
+    <button class="nav-btn" id="nav-rekap" onclick="setPage('rekap')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <span>Rekap</span>
+    </button>
+    <button class="nav-btn" id="nav-riwayat" onclick="setPage('riwayat')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>Riwayat</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle">Uang Masuk</div>
+
+    <div class="input-group">
+      <label class="input-label">Jumlah (Rp)</label>
+      <div class="input-wrap has-prefix">
+        <span class="input-prefix">Rp</span>
+        <input type="number" id="amountInput" placeholder="0" inputmode="numeric" min="0">
+      </div>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Kategori</label>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Catatan (opsional)</label>
+      <input type="text" id="noteInput" placeholder="Mis: makan siang di warteg...">
+    </div>
+
+    <button class="submit-btn" id="submitBtn" onclick="submitTransaction()">Simpan</button>
+  </div>
+</div>
+
+<!-- DELETE MODAL -->
+<div class="modal-overlay center" id="deleteModal">
+  <div class="delete-modal">
+    <div class="delete-title">Hapus Transaksi?</div>
+    <div class="delete-desc" id="deleteDesc">Tindakan ini tidak bisa dibatalkan.</div>
+    <div class="delete-actions">
+      <button class="del-cancel" onclick="closeDelete()">Batal</button>
+      <button class="del-confirm" onclick="confirmDelete()">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+const CAT_IN = [
+  {e:'💰', l:'Gaji'}, {e:'🏪', l:'Usaha'}, {e:'🎁', l:'Hadiah'},
+  {e:'💸', l:'Transfer'}, {e:'📈', l:'Investasi'}, {e:'🤝', l:'Hutang'},
+  {e:'🔄', l:'Lainnya'}
+];
+const CAT_OUT = [
+  {e:'🍽️', l:'Makan'}, {e:'🚗', l:'Transport'}, {e:'🛒', l:'Belanja'},
+  {e:'💊', l:'Kesehatan'}, {e:'📚', l:'Pendidikan'}, {e:'⚡', l:'Tagihan'},
+  {e:'🏠', l:'Rumah'}, {e:'🎮', l:'Hiburan'}, {e:'👕', l:'Pakaian'},
+  {e:'🤝', l:'Bayar Hutang'}, {e:'🔄', l:'Lainnya'}
+];
+
+let transactions = JSON.parse(localStorage.getItem('catatduit_trx') || '[]');
+let currentType = 'out';
+let selectedCat = null;
+let currentPage = 'home';
+let rekapPeriod = 'harian';
+let deleteId = null;
+let deferredPrompt = null;
+
+// ── INIT ──
+function init() {
+  // Today label
+  const now = new Date();
+  const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  document.getElementById('todayLabel').textContent =
+    `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+  // Install banner
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const banner = document.getElementById('installBanner');
+    if (!localStorage.getItem('installDismissed')) {
+      banner.classList.remove('hidden');
+    }
+  });
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('installBanner').classList.add('hidden');
+        localStorage.setItem('installDismissed', '1');
+      }
+      deferredPrompt = null;
+    } else {
+      alert('Cara Install:\n\n📱 Android: Tap menu ⋮ → "Tambahkan ke layar utama"\n🍎 iOS: Tap Share → "Tambah ke Layar Utama"\n💻 Desktop: Klik ikon install di address bar');
+    }
+  });
+  document.getElementById('installBanner').addEventListener('click', (e) => {
+    if (e.target !== document.getElementById('installBtn')) {
+      document.getElementById('installBanner').classList.add('hidden');
+      localStorage.setItem('installDismissed', '1');
+    }
+  });
+
+  updateBalance();
+  renderPage();
+}
+
+// ── BALANCE ──
+function updateBalance() {
+  const now = new Date();
+  const trxAll = transactions;
+  const totalIn = trxAll.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+  const totalOut = trxAll.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+  const saldo = totalIn - totalOut;
+
+  document.getElementById('saldoDisplay').textContent = fmt(saldo);
+  document.getElementById('totalIn').textContent = 'Rp ' + fmt(totalIn);
+  document.getElementById('totalOut').textContent = 'Rp ' + fmt(totalOut);
+}
+
+function fmt(n) {
+  if (Math.abs(n) >= 1e9) return (n/1e9).toFixed(1).replace('.0','') + 'M';
+  if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(1).replace('.0','') + 'jt';
+  return Math.abs(n) >= 1000
+    ? n.toLocaleString('id-ID')
+    : n.toString();
+}
+
+function fmtFull(n) { return n.toLocaleString('id-ID'); }
+
+// ── PAGE ROUTING ──
+function setPage(p) {
+  currentPage = p;
+  ['home','rekap','riwayat'].forEach(id => {
+    document.getElementById('nav-'+id).classList.toggle('active', id === p);
+  });
+  renderPage();
+}
+
+function renderPage() {
+  const el = document.getElementById('mainContent');
+  if (currentPage === 'home') el.innerHTML = renderHome();
+  else if (currentPage === 'rekap') el.innerHTML = renderRekap();
+  else el.innerHTML = renderRiwayat();
+}
+
+// ── HOME PAGE ──
+function renderHome() {
+  const todayStr = todayKey();
+  const todayTrx = transactions.filter(t => t.date === todayStr);
+  const grouped = groupByDate(todayTrx);
+
+  let html = `<div class="trx-list">`;
+  html += `<div class="section-title" style="padding:0 0 10px">Hari Ini</div>`;
+
+  if (todayTrx.length === 0) {
+    html += `<div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>Belum ada transaksi hari ini.<br>Yuk catat pemasukan atau pengeluaranmu!</p>
+    </div>`;
+  } else {
+    html += renderTrxList(todayTrx);
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+// ── REKAP PAGE ──
+function renderRekap() {
+  let html = `<div class="rekap-section">
+    <div class="period-selector">
+      <button class="period-btn ${rekapPeriod==='harian'?'active':''}" onclick="setPeriod('harian')">Harian</button>
+      <button class="period-btn ${rekapPeriod==='bulanan'?'active':''}" onclick="setPeriod('bulanan')">Bulanan</button>
+      <button class="period-btn ${rekapPeriod==='tahunan'?'active':''}" onclick="setPeriod('tahunan')">Tahunan</button>
+    </div>
+  `;
+
+  const { in: totalIn, out: totalOut, saldo, items } = getRekapData();
+
+  html += `<div class="rekap-grid">
+    <div class="rekap-card masuk">
+      <div class="rekap-card-label">Masuk</div>
+      <div class="rekap-card-val">Rp${fmt(totalIn)}</div>
+    </div>
+    <div class="rekap-card keluar">
+      <div class="rekap-card-label">Keluar</div>
+      <div class="rekap-card-val">Rp${fmt(totalOut)}</div>
+    </div>
+    <div class="rekap-card saldo">
+      <div class="rekap-card-label">Selisih</div>
+      <div class="rekap-card-val">${saldo>=0?'+':''}Rp${fmt(Math.abs(saldo))}</div>
+    </div>
+  </div>`;
+
+  // Chart
+  html += renderChart(items);
+
+  // Category breakdown
+  html += renderCatBreakdown();
+
+  html += `</div>`;
+  return html;
+}
+
+function setPeriod(p) {
+  rekapPeriod = p;
+  renderPage();
+}
+
+function getRekapData() {
+  const now = new Date();
+  let filtered = [], items = [];
+
+  if (rekapPeriod === 'harian') {
+    // Last 7 days
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now); d.setDate(d.getDate() - i);
+      const key = dateKey(d);
+      const dayTrx = transactions.filter(t => t.date === key);
+      const inAmt = dayTrx.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+      const outAmt = dayTrx.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+      items.push({ label: d.getDate().toString(), in: inAmt, out: outAmt });
+      filtered.push(...dayTrx);
+    }
+  } else if (rekapPeriod === 'bulanan') {
+    // Last 6 months
+    const mnths = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const y = d.getFullYear(), m = d.getMonth();
+      const monthTrx = transactions.filter(t => {
+        const td = new Date(t.date); return td.getFullYear()===y && td.getMonth()===m;
+      });
+      const inAmt = monthTrx.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+      const outAmt = monthTrx.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+      items.push({ label: mnths[m], in: inAmt, out: outAmt });
+      filtered.push(...monthTrx);
+    }
+    // dedupe
+    filtered = [...new Map(filtered.map(t=>[t.id,t])).values()];
+  } else {
+    // Last 5 years
+    for (let i = 4; i >= 0; i--) {
+      const y = now.getFullYear() - i;
+      const yearTrx = transactions.filter(t => new Date(t.date).getFullYear() === y);
+      const inAmt = yearTrx.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+      const outAmt = yearTrx.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+      items.push({ label: y.toString(), in: inAmt, out: outAmt });
+      filtered.push(...yearTrx);
+    }
+    filtered = [...new Map(filtered.map(t=>[t.id,t])).values()];
+  }
+
+  const totalIn = filtered.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+  const totalOut = filtered.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+  return { in: totalIn, out: totalOut, saldo: totalIn - totalOut, items };
+}
+
+function renderChart(items) {
+  const maxVal = Math.max(...items.map(i => Math.max(i.in, i.out)), 1);
+  let bars = '';
+  items.forEach(item => {
+    const inH = Math.max(2, Math.round((item.in / maxVal) * 70));
+    const outH = Math.max(2, Math.round((item.out / maxVal) * 70));
+    bars += `<div class="chart-bar-wrap">
+      <div class="chart-bar-pair">
+        <div class="chart-bar in-bar" style="height:${inH}px"></div>
+        <div class="chart-bar out-bar" style="height:${outH}px"></div>
+      </div>
+      <div class="chart-bar-label">${item.label}</div>
+    </div>`;
+  });
+
+  return `<div class="chart-wrap">
+    <div class="chart-title">
+      <span style="color:var(--in)">▮ Masuk</span> &nbsp;
+      <span style="color:var(--out)">▮ Keluar</span>
+    </div>
+    <div class="chart-bars">${bars}</div>
+  </div>`;
+}
+
+function renderCatBreakdown() {
+  const now = new Date();
+  let filtered = transactions;
+  if (rekapPeriod === 'harian') {
+    filtered = transactions.filter(t => t.date === todayKey());
+  } else if (rekapPeriod === 'bulanan') {
+    filtered = transactions.filter(t => {
+      const d = new Date(t.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+  } else {
+    filtered = transactions.filter(t => new Date(t.date).getFullYear() === now.getFullYear());
+  }
+
+  const outByCat = {};
+  filtered.filter(t=>t.type==='out').forEach(t => {
+    const k = t.cat || 'Lainnya';
+    outByCat[k] = (outByCat[k]||0) + t.amount;
+  });
+  const total = Object.values(outByCat).reduce((a,b)=>a+b,0);
+  if (total === 0) return '';
+
+  const sorted = Object.entries(outByCat).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  let html = `<div class="chart-wrap">
+    <div class="chart-title">Top Pengeluaran</div>`;
+  sorted.forEach(([cat, amt]) => {
+    const pct = Math.round((amt/total)*100);
+    html += `<div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+        <span style="color:var(--text)">${cat}</span>
+        <span style="font-family:var(--mono);color:var(--out)">Rp${fmt(amt)}</span>
+      </div>
+      <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:var(--out);border-radius:3px;opacity:0.8"></div>
+      </div>
+    </div>`;
+  });
+  return html + '</div>';
+}
+
+// ── RIWAYAT PAGE ──
+function renderRiwayat() {
+  let html = `<div class="trx-list">`;
+  if (transactions.length === 0) {
+    html += `<div class="empty-state">
+      <div class="empty-icon">📂</div>
+      <p>Belum ada riwayat transaksi.</p>
+    </div>`;
+  } else {
+    const sorted = [...transactions].sort((a,b) => b.ts - a.ts);
+    html += renderTrxList(sorted);
+  }
+  return html + '</div>';
+}
+
+function renderTrxList(trxArr) {
+  const grouped = {};
+  trxArr.forEach(t => {
+    if (!grouped[t.date]) grouped[t.date] = [];
+    grouped[t.date].push(t);
+  });
+
+  const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  let html = '';
+  Object.keys(grouped).sort((a,b)=>b.localeCompare(a)).forEach(date => {
+    const items = grouped[date].sort((a,b)=>b.ts-a.ts);
+    const dayIn = items.filter(t=>t.type==='in').reduce((a,t)=>a+t.amount,0);
+    const dayOut = items.filter(t=>t.type==='out').reduce((a,t)=>a+t.amount,0);
+    const net = dayIn - dayOut;
+    const d = new Date(date);
+    const dateLabel = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+
+    html += `<div class="trx-date-group">
+      <div class="trx-date-header">
+        <span>${dateLabel}</span>
+        <span class="trx-date-net ${net>=0?'pos':'neg'}">${net>=0?'+':'−'}Rp${fmt(Math.abs(net))}</span>
+      </div>`;
+
+    items.forEach(t => {
+      const time = new Date(t.ts);
+      const hh = time.getHours().toString().padStart(2,'0');
+      const mm = time.getMinutes().toString().padStart(2,'0');
+      html += `<div class="trx-item ${t.type}" onclick="promptDelete('${t.id}')">
+        <div class="trx-icon">${t.emoji||'💳'}</div>
+        <div class="trx-info">
+          <div class="trx-cat">${t.cat||'Transaksi'}</div>
+          ${t.note ? `<div class="trx-note">${t.note}</div>` : ''}
+          <div class="trx-time">${hh}:${mm}</div>
+        </div>
+        <div class="trx-amount">${t.type==='in'?'+':'−'}Rp${fmt(t.amount)}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  return html;
+}
+
+// ── MODAL ──
+function openModal(type) {
+  currentType = type;
+  selectedCat = null;
+  document.getElementById('amountInput').value = '';
+  document.getElementById('noteInput').value = '';
+
+  const title = document.getElementById('modalTitle');
+  const btn = document.getElementById('submitBtn');
+  if (type === 'in') {
+    title.textContent = '↑ Uang Masuk';
+    title.className = 'modal-title in-title';
+    btn.className = 'submit-btn in-submit';
+    btn.textContent = 'Simpan Pemasukan';
+  } else {
+    title.textContent = '↓ Uang Keluar';
+    title.className = 'modal-title out-title';
+    btn.className = 'submit-btn out-submit';
+    btn.textContent = 'Simpan Pengeluaran';
+  }
+
+  // Render categories
+  const cats = type === 'in' ? CAT_IN : CAT_OUT;
+  const grid = document.getElementById('catGrid');
+  grid.innerHTML = cats.map((c,i) =>
+    `<div class="cat-opt" onclick="selectCat(this,'${c.e}','${c.l}')">${c.e} ${c.l}</div>`
+  ).join('');
+
+  // Auto-select first
+  const firstOpt = grid.querySelector('.cat-opt');
+  if (firstOpt) firstOpt.click();
+
+  document.getElementById('addModal').classList.add('open');
+  setTimeout(() => document.getElementById('amountInput').focus(), 300);
+}
+
+function selectCat(el, emoji, label) {
+  document.querySelectorAll('.cat-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCat = { emoji, label };
+}
+
+function closeModal() {
+  document.getElementById('addModal').classList.remove('open');
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('addModal')) closeModal();
+}
+
+function submitTransaction() {
+  const amt = parseFloat(document.getElementById('amountInput').value);
+  if (!amt || amt <= 0) {
+    document.getElementById('amountInput').focus();
+    document.getElementById('amountInput').style.borderColor = 'var(--out)';
+    setTimeout(() => document.getElementById('amountInput').style.borderColor = '', 1000);
+    return;
+  }
+
+  const note = document.getElementById('noteInput').value.trim();
+  const now = new Date();
+  const trx = {
+    id: Date.now().toString(),
+    type: currentType,
+    amount: amt,
+    cat: selectedCat ? selectedCat.label : 'Lainnya',
+    emoji: selectedCat ? selectedCat.emoji : '💳',
+    note,
+    date: todayKey(),
+    ts: now.getTime()
+  };
+
+  transactions.unshift(trx);
+  save();
+  closeModal();
+  updateBalance();
+  renderPage();
+
+  // Haptic-ish feedback
+  if (navigator.vibrate) navigator.vibrate(40);
+}
+
+// ── DELETE ──
+function promptDelete(id) {
+  deleteId = id;
+  const t = transactions.find(t => t.id === id);
+  if (!t) return;
+  document.getElementById('deleteDesc').textContent =
+    `${t.emoji} ${t.cat} — Rp${fmtFull(t.amount)}\n${t.note || ''}`;
+  document.getElementById('deleteModal').classList.add('open');
+}
+
+function closeDelete() {
+  deleteId = null;
+  document.getElementById('deleteModal').classList.remove('open');
+}
+
+function confirmDelete() {
+  if (!deleteId) return;
+  transactions = transactions.filter(t => t.id !== deleteId);
+  save();
+  closeDelete();
+  updateBalance();
+  renderPage();
+}
+
+// ── UTILS ──
+function save() { localStorage.setItem('catatduit_trx', JSON.stringify(transactions)); }
+function todayKey() { return dateKey(new Date()); }
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function groupByDate(arr) {
+  const g = {};
+  arr.forEach(t => { if (!g[t.date]) g[t.date]=[]; g[t.date].push(t); });
+  return g;
+}
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
